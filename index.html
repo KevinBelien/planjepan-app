@@ -6,28 +6,20 @@
     <meta name="theme-color" content="#141414" />
     <meta name="robots" content="noindex" />
     <title>PlanJePan</title>
-    <meta name="description" content="Open het recept in de app, of download PlanJePan." />
+    <meta name="description" content="Lees het recept, of open het in PlanJePan." />
     <meta property="og:type" content="website" />
     <meta property="og:title" content="PlanJePan" />
-    <meta property="og:description" content="Open het recept in de app, of download PlanJePan." />
+    <meta property="og:description" content="Lees het recept, of open het in PlanJePan." />
     <meta property="og:image" content="https://kevinbelien.github.io/planjepan-app/icon.png" />
     <link rel="icon" href="icon.png" />
     <style>
       * {
         box-sizing: border-box;
       }
-      html,
       body {
-        height: 100%;
         margin: 0;
-      }
-      body {
-        display: flex;
-        align-items: center;
-        justify-content: center;
-        padding: 24px;
-        background: #141414;
-        color: #ffffff;
+        background: #ffffff;
+        color: #141414;
         font-family:
           system-ui,
           -apple-system,
@@ -35,51 +27,55 @@
           'Helvetica Neue',
           Arial,
           sans-serif;
+        font-size: 16px;
+        line-height: 1.5;
         -webkit-font-smoothing: antialiased;
       }
-      main {
+      header {
         display: flex;
         flex-direction: column;
         align-items: center;
-        width: 100%;
-        max-width: 360px;
+        padding: 40px 24px 32px;
+        background: #141414;
+        color: #ffffff;
         text-align: center;
       }
-      img {
-        width: 96px;
-        height: 96px;
-        border-radius: 24px;
+      header > * {
+        width: 100%;
+        max-width: 420px;
+      }
+      header img {
+        width: 72px;
+        height: 72px;
+        border-radius: 18px;
       }
       h1 {
         margin: 20px 0 8px;
-        font-size: 26px;
-        line-height: 1.2;
+        font-size: 28px;
+        line-height: 1.15;
         font-weight: 800;
         letter-spacing: -0.01em;
+        overflow-wrap: anywhere;
       }
-      p {
+      header p {
         margin: 0;
         color: #c8c8c4;
-        font-size: 16px;
-        line-height: 1.5;
       }
       .actions {
         display: flex;
         flex-direction: column;
         gap: 12px;
-        width: 100%;
-        margin: 28px 0 20px;
+        margin-top: 24px;
       }
       .button {
         display: flex;
         align-items: center;
         justify-content: center;
-        height: 54px;
-        padding: 0 24px;
+        min-height: 54px;
+        padding: 8px 24px;
         border: 1.5px solid #3a3b38;
         border-radius: 999px;
         color: #ffffff;
-        font-size: 16px;
         font-weight: 800;
         text-decoration: none;
       }
@@ -89,8 +85,48 @@
         color: #141414;
       }
       .note {
+        margin-top: 16px;
         color: #9a9a95;
         font-size: 13px;
+      }
+      main {
+        max-width: 468px;
+        margin: 0 auto;
+        padding: 8px 24px 48px;
+      }
+      main p {
+        margin: 24px 0 0;
+        color: #3f3f3b;
+      }
+      h2 {
+        margin: 32px 0 12px;
+        padding-bottom: 8px;
+        border-bottom: 1px solid #e7e7e4;
+        font-size: 20px;
+        line-height: 1.2;
+      }
+      h3 {
+        margin: 20px 0 8px;
+        font-size: 16px;
+      }
+      ul,
+      ol {
+        margin: 0;
+        padding-left: 22px;
+      }
+      li {
+        margin-bottom: 6px;
+        overflow-wrap: anywhere;
+      }
+      ol li {
+        margin-bottom: 14px;
+        padding-left: 4px;
+      }
+      li strong {
+        display: block;
+      }
+      main a {
+        color: #141414;
       }
       [hidden] {
         display: none;
@@ -98,7 +134,7 @@
     </style>
   </head>
   <body>
-    <main>
+    <header>
       <img src="icon.png" alt="" />
       <h1 id="title">PlanJePan</h1>
       <p id="lead">Recepten bewaren, je week plannen en boodschappen doen.</p>
@@ -114,45 +150,198 @@
       <p class="note" id="note">
         Om aan te melden heb je toegang nodig. Vraag ze aan wie je de app aanraadde.
       </p>
-    </main>
+    </header>
+    <main id="recipe" hidden></main>
     <script>
-      // A recipe link is this page with ?r=<the recipe's id>. The page hands it to the app; the
-      // app's own link format is planjepan://shared-recipe/<id>.
+      // A recipe link is this page with ?r=<the recipe's id>. Whoever has the link reads the
+      // recipe here; with the app on an Android phone it opens there, where it can be saved.
+      // The app's own link format is planjepan://shared-recipe/<id>.
+
+      // The database the app talks to, and the key any visitor may use: both are public. Empty
+      // until there is one in the cloud; the page then only hands the link to the app.
+      const API = { url: '', key: '' };
+
       const query = new URLSearchParams(location.search);
       const id = (query.get('r') || '').toLowerCase();
       const hasRecipe = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(id);
       // Chrome comes back here with app=0 when the phone has no app to take the link.
       const isAppMissing = query.get('app') === '0';
       const isAndroid = /android/i.test(navigator.userAgent);
-      const show = (name) => document.getElementById(name);
+      const part = (name) => document.getElementById(name);
 
-      if (!isAndroid) {
-        show('lead').textContent = hasRecipe
-          ? 'Iemand stuurde je een recept. PlanJePan is er voorlopig alleen voor Android: open deze link op je Android-toestel.'
-          : 'PlanJePan is er voorlopig alleen voor Android.';
-        show('actions').hidden = true;
-        show('note').hidden = true;
-      } else if (hasRecipe && isAppMissing) {
-        show('title').textContent = 'PlanJePan staat nog niet op dit toestel';
-        show('lead').textContent =
-          'Installeer de app en meld je aan. Tik daarna opnieuw op de link in je bericht.';
-      } else if (hasRecipe) {
-        const back = location.origin + location.pathname + '?r=' + id + '&app=0';
-        const link =
-          'intent://shared-recipe/' +
-          id +
-          '#Intent;scheme=planjepan;package=be.planjepan.app;S.browser_fallback_url=' +
-          encodeURIComponent(back) +
-          ';end';
-        show('title').textContent = 'Iemand stuurde je een recept';
-        show('lead').textContent = 'Open het in PlanJePan om het te lezen en te bewaren.';
-        show('open').href = link;
-        show('open').hidden = false;
-        show('download').className = 'button';
-        show('download').textContent = 'Nog geen PlanJePan? Download de app';
+      const element = (tag, text, parent) => {
+        const made = document.createElement(tag);
+        if (text) made.textContent = text;
+        if (parent) parent.append(made);
+        return made;
+      };
+
+      // Amounts as the app writes them (recipes/domain/quantity.ts): 1400 g is 1,4 kg, 0,5 is ½.
+      const UNITS = {
+        blad: ['blaadje', 'blaadjes'],
+        blik: ['blik', 'blikken'],
+        bosje: ['bosje', 'bosjes'],
+        pak: ['pak', 'pakken'],
+        plak: ['plak', 'plakken'],
+        potje: ['potje', 'potjes'],
+        scheutje: ['scheutje', 'scheutjes'],
+        snede: ['snede', 'sneden'],
+        snufje: ['snufje', 'snufjes'],
+        takje: ['takje', 'takjes'],
+        teen: ['teentje', 'teentjes'],
+        zakje: ['zakje', 'zakjes'],
+      };
+      const FRACTIONS = [
+        [0.13, ''],
+        [0.38, '¼'],
+        [0.63, '½'],
+        [0.88, '¾'],
+      ];
+      const decimal = (value, digits) =>
+        String(Math.round(value * 10 ** digits) / 10 ** digits).replace('.', ',');
+      const rounded = (value, unit) => {
+        if (unit === 'g')
+          return value >= 50
+            ? String(Math.round(value / 5) * 5)
+            : decimal(value, value < 10 ? 1 : 0);
+        if (unit === 'ml')
+          return value >= 50
+            ? String(Math.round(value / 10) * 10)
+            : decimal(value, value < 10 ? 1 : 0);
+        if (['kg', 'l', 'cl', 'dl'].includes(unit)) return decimal(value, 1);
+        const whole = Math.floor(value + 0.001);
+        const rest = value - whole;
+        const fraction = (FRACTIONS.find(([limit]) => rest < limit) || [0, ''])[1];
+        return `${(rest >= 0.88 ? whole + 1 : whole) || ''}${fraction}` || '¼';
+      };
+      const amount = (quantity, unit) => {
+        if (quantity === null || quantity <= 0) return '';
+        const [value, shown] =
+          unit === 'g' && quantity >= 1000
+            ? [quantity / 1000, 'kg']
+            : unit === 'kg' && quantity < 1
+              ? [quantity * 1000, 'g']
+              : unit === 'ml' && quantity >= 1000
+                ? [quantity / 1000, 'l']
+                : unit === 'l' && quantity < 1
+                  ? [quantity * 1000, 'ml']
+                  : [quantity, unit];
+        const text = rounded(value, shown);
+        if (!shown || shown === 'st') return text;
+        const names = UNITS[shown];
+        return `${text} ${names ? names[value <= 1 || Math.round(value) === 1 ? 0 : 1] : shown}`;
+      };
+      const duration = (minutes) => {
+        if (!minutes) return null;
+        const hours = Math.floor(minutes / 60);
+        const rest = minutes % 60;
+        if (!hours) return `${rest} min`;
+        return rest ? `${hours} u ${rest}` : `${hours} u`;
+      };
+
+      const showRecipe = ({ recipe, username }) => {
+        const prep = duration(recipe.prepMinutes);
+        const cook = duration(recipe.cookMinutes);
+        part('title').textContent = recipe.title;
+        part('lead').textContent = [
+          username && `@${username}`,
+          `${recipe.servings} ${recipe.servingsLabel || (recipe.servings === 1 ? 'portie' : 'porties')}`,
+          prep && `Voorbereiding ${prep}`,
+          cook && `Kooktijd ${cook}`,
+        ]
+          .filter(Boolean)
+          .join(' · ');
+        document.title = `${recipe.title} · PlanJePan`;
+
+        const page = part('recipe');
+        if (recipe.description) element('p', recipe.description, page);
+
+        const groups = recipe.groups.filter((group) => group.ingredients.length);
+        if (groups.length) element('h2', 'Ingrediënten', page);
+        for (const group of groups) {
+          if (groups.length > 1) element('h3', group.name || 'Overige', page);
+          const list = element('ul', '', page);
+          for (const { quantity, unit, name, note } of group.ingredients)
+            element(
+              'li',
+              [amount(quantity, unit), note ? `${name}, ${note}` : name].filter(Boolean).join(' '),
+              list,
+            );
+        }
+
+        if (recipe.steps.length) {
+          element('h2', 'Bereiding', page);
+          const list = element('ol', '', page);
+          for (const step of recipe.steps) {
+            const item = element('li', '', list);
+            if (step.title) element('strong', step.title, item);
+            item.append(step.text);
+          }
+        }
+
+        const links = [
+          ...(recipe.videoUrl ? [{ title: 'Video', url: recipe.videoUrl }] : []),
+          ...recipe.links,
+          // An address someone typed: only a web address becomes a link.
+        ].filter((link) => /^https?:\/\//i.test(link.url));
+        if (links.length) {
+          element('h2', 'Video’s & links', page);
+          const list = element('ul', '', page);
+          for (const link of links) {
+            const anchor = element('a', link.title, element('li', '', list));
+            anchor.href = link.url;
+            anchor.rel = 'noopener noreferrer';
+          }
+        }
+        page.hidden = false;
+      };
+
+      const fetchRecipe = async () => {
+        const response = await fetch(`${API.url}/rest/v1/rpc/shared_recipe`, {
+          method: 'POST',
+          headers: { apikey: API.key, 'content-type': 'application/json' },
+          body: JSON.stringify({ target_recipe_id: id }),
+        });
+        if (!response.ok) throw new Error(`The database answered ${response.status}`);
+        return response.json();
+      };
+
+      const offerApp = () => {
+        if (!isAndroid) {
+          part('actions').hidden = true;
+          part('note').textContent = 'De app PlanJePan is er voorlopig alleen voor Android.';
+          return;
+        }
+        if (!hasRecipe) return;
+        if (isAppMissing) {
+          part('note').textContent =
+            'PlanJePan staat nog niet op dit toestel. Installeer de app en meld je aan; tik daarna opnieuw op de link in je bericht.';
+          return;
+        }
+        const back = `${location.origin}${location.pathname}?r=${id}&app=0`;
+        const link = `intent://shared-recipe/${id}#Intent;scheme=planjepan;package=be.planjepan.app;S.browser_fallback_url=${encodeURIComponent(back)};end`;
+        part('open').href = link;
+        part('open').hidden = false;
+        part('download').className = 'button';
+        part('download').textContent = 'Nog geen PlanJePan? Download de app';
         // Most browsers only follow this after a tap; where it is allowed, the button isn't needed.
         location.href = link;
+      };
+
+      if (hasRecipe) {
+        part('title').textContent = 'Iemand stuurde je een recept';
+        part('lead').textContent = 'Open het in PlanJePan om het te lezen en te bewaren.';
       }
+      offerApp();
+      if (hasRecipe && API.url)
+        fetchRecipe().then(
+          (shared) => {
+            if (shared) showRecipe(shared);
+            else part('lead').textContent = 'Dit recept wordt niet meer gedeeld.';
+          },
+          // Without the recipe the page still hands the link to the app.
+          () => {},
+        );
     </script>
   </body>
 </html>
