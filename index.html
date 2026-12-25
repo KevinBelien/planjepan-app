@@ -1,0 +1,158 @@
+<!doctype html>
+<html lang="nl-BE">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#141414" />
+    <meta name="robots" content="noindex" />
+    <title>PlanJePan</title>
+    <meta name="description" content="Open het recept in de app, of download PlanJePan." />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="PlanJePan" />
+    <meta property="og:description" content="Open het recept in de app, of download PlanJePan." />
+    <meta property="og:image" content="https://kevinbelien.github.io/planjepan-app/icon.png" />
+    <link rel="icon" href="icon.png" />
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      html,
+      body {
+        height: 100%;
+        margin: 0;
+      }
+      body {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 24px;
+        background: #141414;
+        color: #ffffff;
+        font-family:
+          system-ui,
+          -apple-system,
+          Roboto,
+          'Helvetica Neue',
+          Arial,
+          sans-serif;
+        -webkit-font-smoothing: antialiased;
+      }
+      main {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        width: 100%;
+        max-width: 360px;
+        text-align: center;
+      }
+      img {
+        width: 96px;
+        height: 96px;
+        border-radius: 24px;
+      }
+      h1 {
+        margin: 20px 0 8px;
+        font-size: 26px;
+        line-height: 1.2;
+        font-weight: 800;
+        letter-spacing: -0.01em;
+      }
+      p {
+        margin: 0;
+        color: #c8c8c4;
+        font-size: 16px;
+        line-height: 1.5;
+      }
+      .actions {
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+        width: 100%;
+        margin: 28px 0 20px;
+      }
+      .button {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        height: 54px;
+        padding: 0 24px;
+        border: 1.5px solid #3a3b38;
+        border-radius: 999px;
+        color: #ffffff;
+        font-size: 16px;
+        font-weight: 800;
+        text-decoration: none;
+      }
+      .button.main {
+        border-color: #f2c230;
+        background: #f2c230;
+        color: #141414;
+      }
+      .note {
+        color: #9a9a95;
+        font-size: 13px;
+      }
+      [hidden] {
+        display: none;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <img src="icon.png" alt="" />
+      <h1 id="title">PlanJePan</h1>
+      <p id="lead">Recepten bewaren, je week plannen en boodschappen doen.</p>
+      <div class="actions" id="actions">
+        <a class="button main" id="open" hidden>Open in PlanJePan</a>
+        <a
+          class="button main"
+          id="download"
+          href="https://github.com/KevinBelien/planjepan-app/releases/latest/download/PlanJePan.apk"
+          >Download de app</a
+        >
+      </div>
+      <p class="note" id="note">
+        Om aan te melden heb je toegang nodig. Vraag ze aan wie je de app aanraadde.
+      </p>
+    </main>
+    <script>
+      // A recipe link is this page with ?r=<the recipe's id>. The page hands it to the app; the
+      // app's own link format is planjepan://shared-recipe/<id>.
+      const query = new URLSearchParams(location.search);
+      const id = (query.get('r') || '').toLowerCase();
+      const hasRecipe = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/.test(id);
+      // Chrome comes back here with app=0 when the phone has no app to take the link.
+      const isAppMissing = query.get('app') === '0';
+      const isAndroid = /android/i.test(navigator.userAgent);
+      const show = (name) => document.getElementById(name);
+
+      if (!isAndroid) {
+        show('lead').textContent = hasRecipe
+          ? 'Iemand stuurde je een recept. PlanJePan is er voorlopig alleen voor Android: open deze link op je Android-toestel.'
+          : 'PlanJePan is er voorlopig alleen voor Android.';
+        show('actions').hidden = true;
+        show('note').hidden = true;
+      } else if (hasRecipe && isAppMissing) {
+        show('title').textContent = 'PlanJePan staat nog niet op dit toestel';
+        show('lead').textContent =
+          'Installeer de app en meld je aan. Tik daarna opnieuw op de link in je bericht.';
+      } else if (hasRecipe) {
+        const back = location.origin + location.pathname + '?r=' + id + '&app=0';
+        const link =
+          'intent://shared-recipe/' +
+          id +
+          '#Intent;scheme=planjepan;package=be.planjepan.app;S.browser_fallback_url=' +
+          encodeURIComponent(back) +
+          ';end';
+        show('title').textContent = 'Iemand stuurde je een recept';
+        show('lead').textContent = 'Open het in PlanJePan om het te lezen en te bewaren.';
+        show('open').href = link;
+        show('open').hidden = false;
+        show('download').className = 'button';
+        show('download').textContent = 'Nog geen PlanJePan? Download de app';
+        // Most browsers only follow this after a tap; where it is allowed, the button isn't needed.
+        location.href = link;
+      }
+    </script>
+  </body>
+</html>
