@@ -148,18 +148,16 @@
         >
       </div>
       <p class="note" id="note">
-        Om aan te melden heb je toegang nodig. Vraag ze aan wie je de app aanraadde.
+        Maak in de app een account. Je kan beginnen zodra je aanvraag is aanvaard.
       </p>
     </header>
     <main id="recipe" hidden></main>
+    <script src="api.js"></script>
     <script>
       // A recipe link is this page with ?r=<the recipe's id>. Whoever has the link reads the
       // recipe here; with the app on an Android phone it opens there, where it can be saved.
-      // The app's own link format is planjepan://shared-recipe/<id>.
-
-      // The database the app talks to, and the key any visitor may use: both are public. Empty
-      // until there is one in the cloud; the page then only hands the link to the app.
-      const API = { url: '', key: '' };
+      // The app's own link format is planjepan://shared-recipe/<id>. Without a database (api.js)
+      // the page only hands the link to the app.
 
       const query = new URLSearchParams(location.search);
       const id = (query.get('r') || '').toLowerCase();
@@ -244,7 +242,7 @@
         const cook = duration(recipe.cookMinutes);
         part('title').textContent = recipe.title;
         part('lead').textContent = [
-          username && `@${username}`,
+          username,
           `${recipe.servings} ${recipe.servingsLabel || (recipe.servings === 1 ? 'portie' : 'porties')}`,
           prep && `Voorbereiding ${prep}`,
           cook && `Kooktijd ${cook}`,

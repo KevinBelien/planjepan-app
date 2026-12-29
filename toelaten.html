@@ -1,0 +1,199 @@
+<!doctype html>
+<html lang="nl">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="theme-color" content="#141414" />
+    <meta name="robots" content="noindex" />
+    <meta name="referrer" content="no-referrer" />
+    <title>PlanJePan: aanvraag</title>
+    <link rel="icon" href="icon.png" />
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        display: flex;
+        justify-content: center;
+        min-height: 100vh;
+        margin: 0;
+        padding: 40px 24px;
+        background: #141414;
+        color: #ffffff;
+        font-family:
+          system-ui,
+          -apple-system,
+          Roboto,
+          'Helvetica Neue',
+          Arial,
+          sans-serif;
+        font-size: 16px;
+        line-height: 1.5;
+        text-align: center;
+        -webkit-font-smoothing: antialiased;
+      }
+      main {
+        width: 100%;
+        max-width: 420px;
+      }
+      img {
+        width: 72px;
+        height: 72px;
+        border-radius: 18px;
+      }
+      h1 {
+        margin: 20px 0 8px;
+        font-size: 28px;
+        line-height: 1.15;
+        font-weight: 800;
+        letter-spacing: -0.01em;
+        overflow-wrap: anywhere;
+      }
+      p {
+        margin: 0;
+        color: #c8c8c4;
+        overflow-wrap: anywhere;
+      }
+      .actions {
+        display: flex;
+        flex-direction: column;
+        gap: 12px;
+        margin-top: 24px;
+      }
+      button {
+        min-height: 54px;
+        padding: 8px 24px;
+        border: 1.5px solid #3a3b38;
+        border-radius: 999px;
+        background: none;
+        color: #ffffff;
+        font: inherit;
+        font-weight: 800;
+        cursor: pointer;
+      }
+      button.main {
+        border-color: #f2c230;
+        background: #f2c230;
+        color: #141414;
+      }
+      button:disabled {
+        opacity: 0.5;
+        cursor: default;
+      }
+      .note {
+        margin-top: 16px;
+        color: #9a9a95;
+        font-size: 13px;
+      }
+      [hidden] {
+        display: none;
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <img src="icon.png" alt="" />
+      <h1 id="title">Aanvraag voor PlanJePan</h1>
+      <p id="lead">Even kijken wie het is.</p>
+      <div class="actions" id="actions" hidden>
+        <button class="main" id="admit" type="button">Toelaten</button>
+        <button id="refuse" type="button">Weigeren</button>
+      </div>
+      <p class="note" id="note" hidden></p>
+    </main>
+    <script src="api.js"></script>
+    <script>
+      // The owner's mail about somebody who signed up links here, with the token of that one
+      // request behind the #. Opening the page only reads who asks: a mail scanner that follows
+      // the link decides nothing. A decision takes a tap on one of the two buttons.
+      const token = location.hash.slice(1);
+      const part = (name) => document.getElementById(name);
+
+      const ask = async (name, body) => {
+        const response = await fetch(`${API.url}/rest/v1/rpc/${name}`, {
+          method: 'POST',
+          headers: { apikey: API.key, 'content-type': 'application/json' },
+          body: JSON.stringify({ token, ...body }),
+        });
+        if (!response.ok) throw new Error(`The database answered ${response.status}`);
+        return response.json();
+      };
+
+      const say = (title, lead, note = '') => {
+        part('title').textContent = title;
+        part('lead').textContent = lead;
+        part('note').textContent = note;
+        part('note').hidden = !note;
+      };
+
+      const sayGone = () => {
+        part('actions').hidden = true;
+        say('Deze link werkt niet meer', 'De aanvraag is al behandeld of verlopen.');
+      };
+
+      const DECIDED = {
+        admitted: (name) => [
+          `${name} is toegelaten`,
+          'De app gaat vanzelf open, en er vertrekt een mail om het te zeggen.',
+        ],
+        refused: (name) => [`${name} is geweigerd`, 'Het account is verwijderd.'],
+      };
+
+      const setBusy = (isBusy) => {
+        part('admit').disabled = isBusy;
+        part('refuse').disabled = isBusy;
+      };
+
+      const decide = (decision, name) => async () => {
+        setBusy(true);
+        try {
+          const outcome = await ask('decide_access_request', { decision });
+          if (!DECIDED[outcome]) return sayGone();
+          part('actions').hidden = true;
+          say(...DECIDED[outcome](name));
+        } catch {
+          setBusy(false);
+          part('note').textContent =
+            'Dat lukte niet. Controleer je internet en probeer het opnieuw.';
+          part('note').hidden = false;
+        }
+      };
+
+      const show = (request) => {
+        if (!request) return sayGone();
+        // As long as in the mail (`nameOf` in access-mail/mails.ts): a name is what somebody typed.
+        const name = (request.firstName ?? '').trim().slice(0, 40) || 'Iemand';
+        const how = request.provider === 'google' ? 'met Google' : 'met e-mailadres en wachtwoord';
+        const when = new Date(request.requestedAt).toLocaleString('nl-BE', {
+          day: 'numeric',
+          month: 'long',
+          hour: '2-digit',
+          minute: '2-digit',
+        });
+        say(
+          `${name} wil PlanJePan gebruiken`,
+          `${request.email}, account gemaakt ${how} op ${when}.`,
+          'Weigeren verwijdert het account. Die persoon kan zich later opnieuw registreren.',
+        );
+        part('admit').onclick = decide('admit', name);
+        part('refuse').onclick = decide('refuse', name);
+        part('actions').hidden = false;
+      };
+
+      // The link of a second mail, opened in this tab, changes only what is behind the #, and that
+      // loads nothing by itself: the page would go on showing the first person.
+      window.addEventListener('hashchange', () => location.reload());
+
+      if (!/^[0-9a-f]{64}$/.test(token)) sayGone();
+      else if (!API.url)
+        say('Nog niet verbonden', 'Deze pagina weet nog niet waar PlanJePan staat.');
+      else
+        ask('access_request').then(show, () =>
+          say(
+            'Dat lukte niet',
+            'De aanvraag kon niet worden opgehaald. Controleer je internet en laad opnieuw.',
+          ),
+        );
+    </script>
+  </body>
+</html>
