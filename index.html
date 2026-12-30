@@ -40,6 +40,10 @@
         color: #ffffff;
         text-align: center;
       }
+      header:has(+ main[hidden]) {
+        justify-content: center;
+        min-height: 100dvh;
+      }
       header > * {
         width: 100%;
         max-width: 420px;
